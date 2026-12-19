@@ -18,10 +18,15 @@
  *   ハブ経由で作られた会員の status は 'hub'（パスワード未設定）。
  *   パスワードでも入りたい場合は「パスワード再発行」で設定できる（メールありのみ）。
  *
+ * パスワード変更（v1.2.0〜）：
+ *   changePassword は、仮パスワード会員（初回）は新パスワードのみ、
+ *   通常会員は現在のパスワードの確認が必須。ハブ会員（メールあり）は現在のパスワードなしで設定できる。
+ *   変更時は登録メールへお知らせを送る。
+ *
  * 初回: エディタで setup() を実行 → デプロイ（ウェブアプリ / 実行: 自分 / アクセス: 全員）
  */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const APP_NAME = 'ねこならべ';
 const TOKEN_DAYS = 30;
 const MAX_FAIL = 5;
@@ -307,14 +312,54 @@ function verify_(req) {
 
 function changePassword_(req) {
   const found = requireUser_(req);
+  const u = found.data;
   const pw = String(req.newPassword || '');
   if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) throw apiError_('英字と数字を含む8文字以上にしてください');
-  const u = found.data;
+
+  if (u.status === 'active') {
+    // 通常会員：現在のパスワードを確認（ログインと同じ失敗回数ロックを適用）
+    if (u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now()) {
+      throw apiError_(`続けて失敗したため、${LOCK_MINUTES}分間ロックしています`);
+    }
+    const cur = String(req.currentPassword || '');
+    if (!cur) throw apiError_('現在のパスワードを入力してください');
+    if (!u.passHash || hash_(u.salt, cur) !== u.passHash) {
+      u.failCount = Number(u.failCount || 0) + 1;
+      if (u.failCount >= MAX_FAIL) {
+        u.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60000);
+        u.failCount = 0;
+      }
+      writeUser_(found.row, u);
+      throw apiError_('現在のパスワードが違います');
+    }
+    if (cur === pw) throw apiError_('新しいパスワードは、現在のパスワードと違うものにしてください');
+  } else if (u.status === 'hub') {
+    // ハブ会員：メールのない「お試し会員」はパスワードでログインできないため設定不可
+    if (String(u.email).indexOf(HUB_SSO.idPrefix) === 0) {
+      throw apiError_('メールアドレスのない会員はパスワードを設定できません。RETRO ARCADE HUB からご利用ください');
+    }
+  }
+  // 'temporary'（仮パスワードで今ログインした会員）は新パスワードのみで設定
+
+  const wasActive = u.status === 'active';
   u.salt = Utilities.getUuid();
   u.passHash = hash_(u.salt, pw);
   u.status = 'active';
+  u.failCount = 0; u.lockedUntil = '';
   writeUser_(found.row, u);
+  if (wasActive) sendPwChangedMail_(u.email);
   return { status: 'active' };
+}
+
+function sendPwChangedMail_(email) {
+  try {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    const when = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
+    const body =
+      `${APP_NAME} のパスワードが変更されました（${when}）。\n\n` +
+      `お心当たりのない場合は、ログイン画面の「パスワードを忘れた」から再発行してください。\n\n— ${APP_NAME}`;
+    GmailApp.sendEmail(email, `【${APP_NAME}】パスワード変更のお知らせ`, body, { name: APP_NAME });
+  } catch (e) { /* 通知メールの失敗で変更自体は止めない */ }
 }
 
 function resetPassword_(req) {

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1.1.0">
+<link rel="stylesheet" href="css/style.css?v=1.2.0">
 </head>
 <body data-screen="screenAuth">
 
@@ -76,6 +76,7 @@
 
         <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
       </div>
+      <p class="auth-version">バージョン <span id="authVersion"></span></p>
     </div>
   </section>
 
@@ -184,6 +185,7 @@
       <input id="setSound" type="checkbox" class="switch">
     </label>
     <button id="btnHowto" type="button" class="btn ghost wide">遊び方</button>
+    <button id="btnOpenUpdatePw" type="button" class="btn ghost wide">パスワード変更</button>
     <div class="set-meta">
       <span id="setEmail"></span>
       <span>バージョン <b id="setVersion"></b></span>
@@ -192,6 +194,40 @@
       <button id="btnLogout" type="button" class="btn danger">ログアウト</button>
       <button type="button" class="btn primary" data-close="modalSettings">閉じる</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== モーダル：パスワード変更（設定から） ===== -->
+<div id="modalUpdatePw" class="modal" hidden>
+  <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="upwTitle">
+    <h2 id="upwTitle">パスワード変更</h2>
+    <p id="upwNote" class="note">現在のパスワードと、新しいパスワード（英字と数字を含む8文字以上）を入力してください。</p>
+    <form id="formUpdatePw">
+      <input type="email" id="upwUser" autocomplete="username" hidden>
+      <label id="upwCurRow" class="field">現在のパスワード
+        <span class="pw-field">
+          <input id="upwCur" type="password" autocomplete="current-password">
+          <button type="button" class="eye" aria-label="パスワードを表示"></button>
+        </span>
+      </label>
+      <label class="field">新しいパスワード
+        <span class="pw-field">
+          <input id="upwNew" type="password" autocomplete="new-password" required>
+          <button type="button" class="eye" aria-label="パスワードを表示"></button>
+        </span>
+      </label>
+      <label class="field">もう一度入力
+        <span class="pw-field">
+          <input id="upwNew2" type="password" autocomplete="new-password" required>
+          <button type="button" class="eye" aria-label="パスワードを表示"></button>
+        </span>
+      </label>
+      <p id="upwMsg" class="msg" role="status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="btnCancelUpdatePw" type="button" class="btn ghost">やめる</button>
+        <button id="btnUpdatePw" type="submit" class="btn primary">変更する</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -246,12 +282,12 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="version" class="version-badge"></div>
 
-<script src="js/config.js?v=1.1.0"></script>
-<script src="js/settings.js?v=1.1.0"></script>
-<script src="js/api.js?v=1.1.0"></script>
-<script src="js/sound.js?v=1.1.0"></script>
-<script src="js/puzzle.js?v=1.1.0"></script>
-<script src="js/game.js?v=1.1.0"></script>
-<script src="js/app.js?v=1.1.0"></script>
+<script src="js/config.js?v=1.2.0"></script>
+<script src="js/settings.js?v=1.2.0"></script>
+<script src="js/api.js?v=1.2.0"></script>
+<script src="js/sound.js?v=1.2.0"></script>
+<script src="js/puzzle.js?v=1.2.0"></script>
+<script src="js/game.js?v=1.2.0"></script>
+<script src="js/app.js?v=1.2.0"></script>
 </body>
 </html>

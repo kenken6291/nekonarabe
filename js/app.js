@@ -126,6 +126,48 @@ const App = (() => {
     finally { setBusy(btn, false); }
   }
 
+  // ---------- パスワード変更（設定から） ----------
+  function isHubIdOnly(sess) { return /^hub:/.test((sess && sess.email) || ''); }
+
+  function openUpdatePw() {
+    const s = Session.get() || {};
+    const needCurrent = s.status !== 'hub';   // ハブ会員（パスワード未設定）は現在のパスワード不要
+    $('upwCurRow').hidden = !needCurrent;
+    $('upwCur').required = needCurrent;
+    $('upwTitle').textContent = needCurrent ? 'パスワード変更' : 'パスワードを設定';
+    $('upwNote').textContent = needCurrent
+      ? '現在のパスワードと、新しいパスワード（英字と数字を含む8文字以上）を入力してください。'
+      : '設定すると、メールアドレスとこのパスワードでも直接ログインできます（英字と数字を含む8文字以上）。';
+    $('upwUser').value = s.email || '';
+    ['upwCur', 'upwNew', 'upwNew2'].forEach(id => { $(id).value = ''; $(id).type = 'password'; });
+    msg('upwMsg', '');
+    closeModal('modalSettings');
+    openModal('modalUpdatePw');
+    setTimeout(() => (needCurrent ? $('upwCur') : $('upwNew')).focus(), 50);
+  }
+
+  async function doUpdatePassword(e) {
+    e.preventDefault();
+    const btn = $('btnUpdatePw');
+    const needCurrent = !$('upwCurRow').hidden;
+    const cur = $('upwCur').value, p1 = $('upwNew').value, p2 = $('upwNew2').value;
+    if (needCurrent && !cur) return msg('upwMsg', '現在のパスワードを入力してください');
+    if (p1.length < 8 || !/[A-Za-z]/.test(p1) || !/\d/.test(p1)) return msg('upwMsg', '英字と数字を含む8文字以上にしてください');
+    if (p1 !== p2) return msg('upwMsg', '確認用パスワードが一致しません');
+    if (needCurrent && cur === p1) return msg('upwMsg', '新しいパスワードは、現在のパスワードと違うものにしてください');
+    setBusy(btn, true, '変更中…');
+    try {
+      const data = { newPassword: p1 };
+      if (needCurrent) data.currentPassword = cur;
+      await Api.call('changePassword', data);
+      const s = Session.get(); if (s) { s.status = 'active'; Session.set(s); }
+      ['upwCur', 'upwNew', 'upwNew2'].forEach(id => { $(id).value = ''; });
+      closeModal('modalUpdatePw');
+      toast(needCurrent ? 'パスワードを変更しました' : 'パスワードを設定しました');
+    } catch (err) { msg('upwMsg', err.message); }
+    finally { setBusy(btn, false); }
+  }
+
   // 画面に出す会員名（ハブのお試し会員は内部IDではなくニックネームを表示）
   function displayName(sess) {
     if (!sess) return '';
@@ -263,6 +305,9 @@ const App = (() => {
     $('setSound').checked = Settings.get('sound');
     const s = Session.get();
     $('setEmail').textContent = displayName(s);
+    // メールのないお試し会員（hub:…）はパスワードを持てないのでボタンを出さない
+    $('btnOpenUpdatePw').hidden = isHubIdOnly(s);
+    $('btnOpenUpdatePw').textContent = (s && s.status === 'hub') ? 'パスワードを設定' : 'パスワード変更';
     openModal('modalSettings');
   }
 
@@ -271,6 +316,7 @@ const App = (() => {
     document.title = APP_CONFIG.APP_NAME;
     $('version').textContent = APP_CONFIG.VERSION;
     $('setVersion').textContent = APP_CONFIG.VERSION;
+    $('authVersion').textContent = APP_CONFIG.VERSION;
     setupEyes();
     setupVideo($('bgVideo'), APP_CONFIG.BG_VIDEO_URL);
     setupVideo($('clearVideo'), APP_CONFIG.CLEAR_VIDEO_URL);
@@ -283,6 +329,9 @@ const App = (() => {
     $('formRegister').addEventListener('submit', doRegister);
     $('formReset').addEventListener('submit', doReset);
     $('formChangePw').addEventListener('submit', doChangePassword);
+    $('formUpdatePw').addEventListener('submit', doUpdatePassword);
+    $('btnOpenUpdatePw').addEventListener('click', openUpdatePw);
+    $('btnCancelUpdatePw').addEventListener('click', () => closeModal('modalUpdatePw'));
 
     document.querySelectorAll('[data-open-settings]').forEach(b => b.addEventListener('click', openSettings));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
@@ -296,6 +345,7 @@ const App = (() => {
 
     window.addEventListener('auth-expired', () => {
       Game.stop();
+      closeModal('modalUpdatePw');
       showScreen('screenAuth'); showAuthPanel('login');
       msg('authMsg', 'ログインの有効期限が切れました。もう一度ログインしてください');
     });
